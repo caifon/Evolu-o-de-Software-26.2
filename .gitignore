@@ -1,3 +1,9 @@
 node_modules/
+.env
 public/img/1/
 public/lib/1/
+uploads/videos/*
+!uploads/videos/.gitkeep
+frontend/node_modules/
+frontend/dist/
+coverage/

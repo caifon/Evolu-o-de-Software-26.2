@@ -1,4 +1,41 @@
-# e-learn
-E-learning platform built with Express and MongoDB
+# E-LEARN (Versão Modernizada 2.0)
 
-E-learn is a full-stack e-learning platform which provides different features for both students and instructors. The app makes use of Mongoose to define database schemas and has a local authentication system based on PassportJS and Bcrypt. It features a simple dashboard showing different infomation based on user roles. Instructors can publish and manage courses and individual lessons. Students can register for courses and attend lessons. 
+Plataforma de cursos e hospedagem de vídeo-aulas evoluída a partir do sistema legado `emastra/e-learn` (branch `legacy`).
+
+## Arquitetura
+- **Backend (`src/`):** Node.js 20, Express, Mongoose 8, JWT, RBAC (`student`/`instructor`), validação com Zod, upload de vídeos (`multer`) e streaming com suporte a `HTTP 206 Partial Content`.
+- **Frontend (`frontend/`):** React 18 + Vite + React Router.
+- **Testes (`tests/`):** Jest + Supertest + MongoDB Memory Server.
+- **Documentação do Projeto (`docs/`):** Entregáveis das Etapas 1, 2, 3 e Análise de Viabilidade.
+
+## Como Executar Localmente (Modo Rápido sem instalar MongoDB)
+
+### 1. Backend (API com MongoDB em memória + dados de demonstração)
+```bash
+npm install
+npm run dev:memory
+```
+Contas de demonstração criadas automaticamente:
+- **Instrutor:** `prof_caio` / `Password123!`
+- **Aluno:** `pablo_aluno` / `Password123!`
+
+### 2. Frontend (React)
+Em outro terminal:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Acesse `http://localhost:5173`.
+
+## Como Executar com Docker (MongoDB persistente)
+```bash
+cp .env.example .env
+docker compose up -d
+npm start
+```
+
+## Testes Automatizados
+```bash
+npm test
+```
