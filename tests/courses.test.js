@@ -105,13 +105,22 @@ describe('API /api/v1/courses (RBAC, Posse e Matrícula)', () => {
       .post(`/api/v1/courses/${courseId}/enroll`)
       .set('Authorization', `Bearer ${student.token}`);
     expect(enroll1.status).toBe(200);
-    expect(enroll1.body.course.students).toHaveLength(1);
+    expect(enroll1.body.course.studentCount).toBe(1);
+    expect(enroll1.body.course.students).toBeUndefined();
 
     const enroll2 = await request(app)
       .post(`/api/v1/courses/${courseId}/enroll`)
       .set('Authorization', `Bearer ${student.token}`);
     expect(enroll2.status).toBe(200);
-    expect(enroll2.body.course.students).toHaveLength(1);
+    expect(enroll2.body.course.studentCount).toBe(1);
+
+    const anonymousDetails = await request(app).get(`/api/v1/courses/${courseId}`);
+    expect(anonymousDetails.body.course.students).toBeUndefined();
+    expect(anonymousDetails.body.course.studentCount).toBe(1);
+
+    const catalog = await request(app).get('/api/v1/courses');
+    expect(catalog.body.courses[0].students).toBeUndefined();
+    expect(catalog.body.courses[0].studentCount).toBe(1);
 
     const myCourses = await request(app)
       .get('/api/v1/courses/student/mine')
@@ -119,6 +128,36 @@ describe('API /api/v1/courses (RBAC, Posse e Matrícula)', () => {
     expect(myCourses.status).toBe(200);
     expect(myCourses.body.courses).toHaveLength(1);
     expect(myCourses.body.courses[0].progress.percentage).toBe(0);
+    expect(myCourses.body.courses[0].students).toBeUndefined();
+  });
+
+  test('Listagens trazem só lessonCount; o detalhe traz as aulas e lessonCount', async () => {
+    const instr = await createAccount('instrutor_l', 'instructor');
+    const student = await createAccount('aluno_l', 'student');
+    const courseId = await createCourse(instr.token);
+    await request(app)
+      .post(`/api/v1/courses/${courseId}/enroll`)
+      .set('Authorization', `Bearer ${student.token}`);
+
+    const listings = [
+      await request(app).get('/api/v1/courses'),
+      await request(app)
+        .get('/api/v1/courses/instructor/mine')
+        .set('Authorization', `Bearer ${instr.token}`),
+      await request(app)
+        .get('/api/v1/courses/student/mine')
+        .set('Authorization', `Bearer ${student.token}`)
+    ];
+    for (const res of listings) {
+      expect(res.status).toBe(200);
+      expect(res.body.courses[0].lessons).toBeUndefined();
+      expect(res.body.courses[0].lessonCount).toBe(0);
+    }
+
+    const details = await request(app).get(`/api/v1/courses/${courseId}`);
+    expect(details.status).toBe(200);
+    expect(details.body.course.lessons).toEqual([]);
+    expect(details.body.course.lessonCount).toBe(0);
   });
 
   test('Matrícula rejeita anônimo, instrutor, curso inexistente e ID inválido', async () => {

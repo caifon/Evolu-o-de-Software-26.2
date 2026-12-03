@@ -26,23 +26,34 @@ function isCourseOwner(course, userId) {
 }
 
 /**
+ * Remove a lista de alunos matriculados (IDs) e expõe só a contagem, para não revelar quem está em cada curso.
+ * @param {object} obj curso já convertido com toObject()
+ */
+function toPublicCourse(obj) {
+  const { students = [], ...rest } = obj;
+  return { ...rest, studentCount: students.length };
+}
+
+/**
+ * Troca o array de aulas pela contagem, usado nas listagens de cursos.
+ * @param {object} obj curso já convertido com toObject()
+ */
+function withLessonCount(obj) {
+  const { lessons = [], ...rest } = obj;
+  return { ...rest, lessonCount: lessons.length };
+}
+
+/**
  * Lista os cursos públicos, com filtro opcional por tópico e busca textual.
  * @param {{ search?: string, topic?: string }} filters
  */
 async function listCourses(filters) {
   const courses = await courseRepository.findAll(filters);
-  return courses.map((course) => {
-    const obj = course.toObject();
-    return {
-      ...obj,
-      lessonCount: obj.lessons.length,
-      studentCount: obj.students.length
-    };
-  });
+  return courses.map((course) => withLessonCount(toPublicCourse(course.toObject())));
 }
 
 /**
- * Busca os detalhes completos do curso e, opcionalmente, os metadados de matrícula do aluno.
+ * Busca os detalhes completos do curso (aulas e lessonCount) e, opcionalmente, os metadados de matrícula do aluno.
  * @param {string} courseId
  * @param {object|null} currentUser
  */
@@ -63,7 +74,8 @@ async function getCourseDetails(courseId, currentUser = null) {
   const progress = currentUser && isEnrolled ? calculateProgressSummary(obj) : null;
 
   return {
-    ...obj,
+    ...toPublicCourse(obj),
+    lessonCount: obj.lessons.length,
     isEnrolled,
     isOwner,
     progress
@@ -75,7 +87,8 @@ async function getCourseDetails(courseId, currentUser = null) {
  * @param {string} instructorId
  */
 async function getInstructorCourses(instructorId) {
-  return courseRepository.findByInstructor(instructorId);
+  const courses = await courseRepository.findByInstructor(instructorId);
+  return courses.map((course) => withLessonCount(course.toObject()));
 }
 
 /**
@@ -87,7 +100,7 @@ async function getStudentCourses(studentId) {
   return courses.map((course) => {
     const obj = course.toObject();
     return {
-      ...obj,
+      ...withLessonCount(toPublicCourse(obj)),
       progress: calculateProgressSummary(obj)
     };
   });
@@ -157,7 +170,7 @@ async function enrollStudent(courseId, studentId) {
   if (!course) {
     throw new AppError('Curso não encontrado.', 404);
   }
-  return course;
+  return toPublicCourse(course.toObject());
 }
 
 module.exports = {
