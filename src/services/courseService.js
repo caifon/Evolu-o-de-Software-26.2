@@ -1,18 +1,30 @@
 const courseRepository = require('../repositories/courseRepository');
+const progressRepository = require('../repositories/progressRepository');
 const AppError = require('../utils/AppError');
 
 /**
- * Calcula um resumo básico de progresso até o módulo de acompanhamento de progresso ser integrado.
+ * Calcula o progresso do aluno considerando apenas aulas que ainda pertencem ao curso.
  * @param {object} course
+ * @param {object|undefined|null} progress
  */
-function calculateProgressSummary(course) {
+function calculateProgressSummary(course, progress) {
   const totalLessons = course.lessons ? course.lessons.length : 0;
+  const completedIds = progress
+    ? progress.completedLessonIds.map((id) => id.toString())
+    : [];
+  const completedCount = course.lessons
+    ? course.lessons.filter((lesson) => completedIds.includes(lesson._id.toString())).length
+    : 0;
+  const percentage = totalLessons === 0
+    ? 0
+    : Math.round((completedCount / totalLessons) * 100);
+
   return {
     totalLessons,
-    completedCount: 0,
-    percentage: 0,
-    completedLessonIds: [],
-    lastLessonId: null
+    completedCount,
+    percentage,
+    completedLessonIds: completedIds,
+    lastLessonId: progress?.lastLessonId ? progress.lastLessonId.toString() : null
   };
 }
 
@@ -71,7 +83,11 @@ async function getCourseDetails(courseId, currentUser = null) {
     : false;
   const isOwner = currentUser ? isCourseOwner(obj, currentUser.id) : false;
 
-  const progress = currentUser && isEnrolled ? calculateProgressSummary(obj) : null;
+  let progress = null;
+  if (currentUser && isEnrolled) {
+    const record = await progressRepository.findByStudentAndCourse(currentUser.id, courseId);
+    progress = calculateProgressSummary(obj, record);
+  }
 
   return {
     ...toPublicCourse(obj),
@@ -96,12 +112,20 @@ async function getInstructorCourses(instructorId) {
  * @param {string} studentId
  */
 async function getStudentCourses(studentId) {
-  const courses = await courseRepository.findByStudent(studentId);
+  const [courses, progressList] = await Promise.all([
+    courseRepository.findByStudent(studentId),
+    progressRepository.findAllByStudent(studentId)
+  ]);
+  const progressByCourse = new Map(
+    progressList.map((item) => [item.course.toString(), item])
+  );
+
   return courses.map((course) => {
     const obj = course.toObject();
+    const record = progressByCourse.get(obj._id.toString());
     return {
       ...withLessonCount(toPublicCourse(obj)),
-      progress: calculateProgressSummary(obj)
+      progress: calculateProgressSummary(obj, record)
     };
   });
 }
