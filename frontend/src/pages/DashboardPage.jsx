@@ -158,7 +158,7 @@ export default function DashboardPage() {
               <span className="badge">{course.topic}</span>
               <h3>{course.title}</h3>
               <p className="muted">{course.description}</p>
-              <p className="muted">{course.lessons?.length || 0} aula(s)</p>
+              <p className="muted">{course.lessonCount ?? course.lessons?.length ?? 0} aula(s)</p>
 
               {course.progress && (
                 <div>
